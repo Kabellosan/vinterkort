@@ -231,7 +231,7 @@ async function importFiles(files, route) {
   } catch (e) {
     console.error(e); toast('Could not read that PDF: ' + (e.message || e));
   } finally { busy(false); }
-  await renderLibrary();
+  if (ids.length && route && curRoute !== route) openRoute(route); else await renderLibrary();
   if (ids.length === 1 && !route) openViewer(ids[0]);
   else if (ids.length) toast(`Added ${ids.length} map${ids.length > 1 ? 's' : ''}` + (route ? ` to ${route}` : ''));
 }
@@ -270,20 +270,62 @@ function routeStops(maps, route) {
   return maps.filter((m) => (m.route || '') === route).sort((a, b) => (a.order || 0) - (b.order || 0) || a.added - b.added);
 }
 function stopNo(maps, m) { return m.route ? routeStops(maps, m.route).indexOf(m) + 1 : 0; }
+// Which route is open: null = the route picker (start screen), '' = maps without a route, else the route name.
+let curRoute = null;
+const LOOSE = 'Other maps';
+function openRoute(route, tapped) {
+  if (route === null && curRoute !== null && history.state && history.state.vkRoute) { history.back(); return; } // popstate renders the picker
+  curRoute = route;
+  if (route !== null) { try { localStorage.setItem('vk-last-route', route); } catch (e) {} }
+  // The phone's back button goes from a route to the picker. Only for a tap: browsers skip history
+  // entries that were added without one.
+  if (route !== null && tapped && !(history.state && history.state.vkRoute)) history.pushState({ vkRoute: true }, '');
+  $('library').querySelector('main').scrollTop = 0;
+  renderLibrary();
+}
+window.addEventListener('popstate', () => {
+  if (curRoute !== null && !$('library').hidden) { curRoute = null; editRoute = null; renderLibrary(); }
+});
+function renderPicker(maps, list) {
+  const routes = [...new Set(maps.filter((m) => m.route).map((m) => m.route))].sort((a, b) => a.localeCompare(b, 'da', { numeric: true }));
+  const loose = maps.filter((m) => !m.route);
+  let last = null; try { last = localStorage.getItem('vk-last-route'); } catch (e) {}
+  const entries = routes.map((r) => [r, routeStops(maps, r)]);
+  if (loose.length) entries.push(['', loose]);
+  for (const [route, items] of entries) {
+    const ready = items.filter((m) => m.calib).length;
+    const b = document.createElement('button');
+    b.className = 'card route' + (route === last ? ' last' : '');
+    const badge = route ? (route.match(/\b[A-ZÆØÅ]{1,2}\d{1,2}\b/) || [route.trim().slice(0, 3)])[0] : '…';
+    b.innerHTML = `<span class="rbadge" aria-hidden="true">${esc(badge)}</span><div class="t"><div class="n">${route ? esc(route) : LOOSE}</div>` +
+      `<div class="s">${items.length} ${route ? 'stop' : 'map'}${items.length === 1 ? '' : 's'} · ${ready} GPS ready${route === last ? ' · last used' : ''}</div></div>`;
+    b.onclick = () => openRoute(route, true);
+    list.appendChild(b);
+  }
+}
 async function renderLibrary() {
   const maps = await DB.all();
   const list = $('mapList'); list.innerHTML = '';
   $('emptyMsg').hidden = maps.length > 0;
-  const routes = [...new Set(maps.filter((m) => m.route).map((m) => m.route))].sort((a, b) => a.localeCompare(b, 'da'));
-  const groups = routes.map((r) => [r, routeStops(maps, r)]);
-  const loose = maps.filter((m) => !m.route).sort((a, b) => b.added - a.added);
-  if (loose.length) groups.push(['', loose]);
+  // A route that no longer has any maps (deleted or renamed elsewhere): back to the picker.
+  if (curRoute !== null && !maps.some((m) => (m.route || '') === curRoute)) curRoute = null;
+  const picking = curRoute === null;
+  $('libBack').hidden = picking; $('libLogo').style.display = picking ? '' : 'none';
+  $('libTitle').textContent = picking ? 'Vinterkort' : (curRoute || LOOSE);
+  $('pickHint').hidden = !picking || !maps.length;
+  $('library').querySelector('.addbar').hidden = !picking;
+  const folder = !picking && curRoute && (maps.find((m) => m.route === curRoute && m.driveFolder) || {}).driveFolder;
+  $('btnDrive').textContent = folder ? 'Sync' : 'Drive';
+  $('btnDrive').setAttribute('aria-label', folder ? 'Get new PDFs for this route from Google Drive' : 'Get a route from Google Drive');
+  $('btnDrive').onclick = () => (folder ? vkDrive.syncFolder({ id: folder, name: curRoute }).catch((e) => { busy(false); toast(e.message || String(e), 5000); }) : vkDrive.openPicker());
+  if (picking) { renderPicker(maps, list); updateHere(maps); return; }
+  const groups = curRoute ? [[curRoute, routeStops(maps, curRoute)]] : [['', maps.filter((m) => !m.route).sort((a, b) => b.added - a.added)]];
   for (const [route, items] of groups) {
     const sec = document.createElement('section'); sec.className = 'group';
     const ready = items.filter((m) => m.calib).length;
     const editing = route && editRoute === route;
     const h = document.createElement('div'); h.className = 'ghead';
-    h.innerHTML = `<div class="gt"><div class="gn">${route ? esc(route) : 'Other maps'}</div><div class="s">${items.length} map${items.length === 1 ? '' : 's'} · ${ready} GPS ready</div></div>`;
+    h.innerHTML = `<div class="gt"><div class="s">${items.length} map${items.length === 1 ? '' : 's'} · ${ready} GPS ready</div></div>`;
     if (route) {
       const add = document.createElement('button'); add.className = 'btn secondary sm'; add.textContent = '+ PDFs'; add.onclick = () => pickInto(route);
       const ord = document.createElement('button'); ord.className = 'btn secondary sm'; ord.textContent = editing ? 'Done' : 'Edit';
@@ -298,7 +340,7 @@ async function renderLibrary() {
       rr.querySelector('#routeRename').onclick = async () => {
         const v = rr.querySelector('#routeName').value.trim(); if (!v || v === route) return;
         for (const m of items) { m.route = v; await DB.put(m); }
-        editRoute = v; renderLibrary();
+        editRoute = v; curRoute = v; try { localStorage.setItem('vk-last-route', v); } catch (e) {} renderLibrary();
       };
       const sb = document.createElement('div'); sb.className = 'editbar';
       sb.innerHTML = '<button class="btn secondary sm" style="flex:1">Sort by location</button>';
@@ -388,7 +430,8 @@ function updateHere(maps) {
   if (maps) libMaps = maps;
   const el = $('hereCard');
   if (!lastFix || $('library').hidden) { el.hidden = true; return; }
-  const m = mapAt(libMaps, lastFix.coords.latitude, lastFix.coords.longitude);
+  const pool = curRoute !== null ? libMaps.filter((x) => (x.route || '') === curRoute) : libMaps;
+  const m = mapAt(pool, lastFix.coords.latitude, lastFix.coords.longitude);
   if (!m) { el.hidden = true; return; }
   const n = stopNo(libMaps, m);
   $('hereText').textContent = (n ? `#${n} ` : '') + m.name;
@@ -930,6 +973,7 @@ $('calCopy').onclick = async () => {
 
 /* ---------- start ---------- */
 $('btnHelp').onclick = () => openSheet('helpSheet');
+$('libBack').onclick = () => { editRoute = null; openRoute(null); };
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 renderLibrary().then(() => { if (libMaps.some((m) => m.calib)) startGPS(); }).then(checkInbox);
 

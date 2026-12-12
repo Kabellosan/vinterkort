@@ -178,6 +178,7 @@ const vkDrive = (() => {
         if (!m.calib) { const g = findEntry(claude, m); if (apply(m, g, 'claude')) { m.calibUpdated = g.updated || ''; await DB.put(m); guessed++; } }
       }
       saveRecent(folder);
+      if (curRoute !== route) { curRoute = null; openRoute(route); }
       const parts = [];
       parts.push(added ? `${added} new map${added > 1 ? 's' : ''}` : 'No new maps');
       if (applied) parts.push(`${applied} calibration${applied > 1 ? 's' : ''} from Drive`);
@@ -218,8 +219,7 @@ const vkDrive = (() => {
       folders.slice(0, 40).forEach((f) => listEl.appendChild(folderButton(f, 'Changed ' + new Date(f.modifiedTime).toLocaleDateString('da-DK'))));
     } catch (e) { $('driveMsg').textContent = e.message || String(e); }
   }
-  $('btnDrive').onclick = openPicker;
 
-  return { getToken, syncFolder, pushSoon, pushDirty, apply, findEntry, entryFor, norm };
+  return { getToken, openPicker, syncFolder, pushSoon, pushDirty, apply, findEntry, entryFor, norm };
 })();
 window.vkDrive = vkDrive;
