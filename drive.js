@@ -141,6 +141,11 @@ const vkDrive = (() => {
         .sort((a, b) => a.name.localeCompare(b.name, 'da', { numeric: true }));
       let maps = await DB.all();
       let gone = []; try { gone = JSON.parse(localStorage.getItem('vk-deleted') || '[]'); } catch (e) {}
+      // Every map from this folder deleted: start the route over and fetch them all again.
+      if (!maps.some((m) => m.driveFolder === folder.id)) {
+        const ids = new Set(files.map((f) => f.id)), keep = gone.filter((id) => !ids.has(id));
+        if (keep.length !== gone.length) { gone = keep; try { localStorage.setItem('vk-deleted', JSON.stringify(gone)); } catch (e) {} }
+      }
       const have = new Set([...maps.filter((m) => m.driveId).map((m) => m.driveId), ...gone]);
       const todo = files.filter((f) => !have.has(f.id));
       // Route name: keep whatever the route from this folder is called on the phone (it may have been renamed).
