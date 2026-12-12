@@ -66,6 +66,11 @@ header.bar h1{font-size:18px;margin:0;flex:1;min-width:0;white-space:nowrap;over
 .ghead{display:flex;align-items:center;gap:8px;padding:4px 2px}
 .ghead .gt{flex:1;min-width:0}
 .ghead .gn{font-weight:800;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pickhint{max-width:640px;margin:0 auto 12px;color:var(--muted);font-weight:600}
+.card.route{padding:14px}
+.card.route .rbadge{flex:none;width:52px;height:52px;border-radius:12px;background:var(--pink,#d6338a);color:#fff;font-weight:800;font-size:18px;display:flex;align-items:center;justify-content:center}
+.card.route .n{font-size:18px}
+.card.route.last{border-color:var(--pink,#d6338a);border-width:2px}
 .btn.sm{min-height:40px;padding:6px 12px;font-size:14px}
 .row1{display:flex;gap:6px;align-items:stretch}
 .row1 .card{flex:1;min-width:0}
@@ -160,13 +165,15 @@ header.bar h1{font-size:18px;margin:0;flex:1;min-width:0;white-space:nowrap;over
 <!-- LIBRARY -->
 <section id="library" class="screen">
   <header class="bar">
-    <svg width="28" height="28" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#d6338a"/><path d="M32 12c-8 0-14 6-14 14 0 10 14 26 14 26s14-16 14-26c0-8-6-14-14-14z" fill="#fff"/><circle cx="32" cy="26" r="5" fill="#d6338a"/></svg>
-    <h1>Vinterkort</h1>
+    <button class="iconbtn" id="libBack" aria-label="All routes" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <svg id="libLogo" width="28" height="28" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#d6338a"/><path d="M32 12c-8 0-14 6-14 14 0 10 14 26 14 26s14-16 14-26c0-8-6-14-14-14z" fill="#fff"/><circle cx="32" cy="26" r="5" fill="#d6338a"/></svg>
+    <h1 id="libTitle">Vinterkort</h1>
     <button class="iconbtn" id="btnDrive" aria-label="Sync from Google Drive">Drive</button>
     <button class="iconbtn" id="btnHelp" aria-label="How it works">Help</button>
   </header>
   <main>
     <button class="here" id="hereCard" hidden><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="6"/></svg><div><div class="k">You're at</div><div class="v" id="hereText"></div></div></button>
+    <p class="pickhint" id="pickHint" hidden>Which route are you working?</p>
     <div class="list" id="mapList"></div>
     <div class="empty" id="emptyMsg" hidden>
       <h2>No maps yet</h2>
@@ -315,6 +322,7 @@ header.bar h1{font-size:18px;margin:0;flex:1;min-width:0;white-space:nowrap;over
   <div class="hd"><h2>How it works</h2><button class="iconbtn" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
   <div class="bd">
     <p><b>Add to home screen</b> first (Safari: Share → Add to Home Screen. Chrome: ⋮ → Add to Home screen / Install). Then it opens like an app and works offline. On Android you can also share a PDF straight to Vinterkort.</p>
+    <p><b>Pick a route first.</b> The app opens on the list of routes (H3, H4…). Tap the one you're working; the back arrow takes you back to the list. Inside a route, <b>Sync</b> fetches new PDFs from its Drive folder.</p>
     <p><b>Routes.</b> Make one route per Skyhost route, add all its PDFs, and use Edit to match the stop order. In a map, the arrows at the top go to the previous and next stop. When you walk into another stop's area, the bar at the bottom says "You're at #5…" with an Open button.</p>
     <p><b>Calibrate once per PDF.</b> Easiest: <b>drag to fit</b>. The PDF lies see-through on the satellite map: drag it into place, pinch to resize, twist to turn, Save. Or use points: The PDFs are pictures without map coordinates, so the app needs to learn where the picture sits in the world. Line up 2–3 spots far apart (opposite corners of the area work best). More points = more accurate. After 2 points, slide "PDF on top" to check the PDF lines up with the satellite picture.</p>
     <p><b>"I'm standing here"</b> works without internet: walk to a spot you can find on the PDF, put the top cross on it and tap the button. GPS is ±5 m, so pick spots far apart.</p>
